@@ -631,9 +631,6 @@ async function loadPrivateLetters() {
         </p>
       `;
     } else {
-      snap.forEach(item => {
-        host.append(makeLetterCard(item.data(), true));
-      });
     }
 
     $("#adminStatus").textContent =
