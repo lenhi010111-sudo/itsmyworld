@@ -336,12 +336,13 @@ function initFirebase() {
 
 // LETTER CARD
 
+
 function makeLetterCard(data, privateMode = false) {
   const card = document.createElement("article");
-
   card.className = "letter-card";
 
-  if (privateMode) {
+  // Private index card: visitors see metadata only.
+  if (privateMode && !data.message) {
     card.classList.add("private-card");
 
     const sticker = document.createElement("div");
@@ -360,7 +361,6 @@ function makeLetterCard(data, privateMode = false) {
     hint.textContent = "Chiếc thư này chỉ dành riêng cho Nhiii.";
 
     card.append(sticker, name, status, hint);
-
     return card;
   }
 
@@ -376,7 +376,9 @@ function makeLetterCard(data, privateMode = false) {
 
   const status = document.createElement("p");
   status.className = "letter-status";
-  status.textContent = "💗 PUBLIC LETTER";
+  status.textContent = privateMode
+    ? "🔒 PRIVATE LETTER · ADMIN VIEW"
+    : "💗 PUBLIC LETTER";
 
   const hint = document.createElement("p");
   hint.className = "tiny";
@@ -395,10 +397,11 @@ function makeLetterCard(data, privateMode = false) {
 
   const sign = document.createElement("span");
   sign.className = "tiny";
-  sign.textContent = "A little love note for Nhiii ♡";
+  sign.textContent = privateMode
+    ? "A private love note for Nhiii ♡"
+    : "A little love note for Nhiii ♡";
 
   body.append(title, message, sign);
-
   card.append(tease, body);
 
   card.addEventListener("click", () => {
@@ -407,6 +410,7 @@ function makeLetterCard(data, privateMode = false) {
 
   return card;
 }
+
 
 // LOAD ALL LETTERS ON PUBLIC PAGE
 
