@@ -336,13 +336,12 @@ function initFirebase() {
 
 // LETTER CARD
 
-
 function makeLetterCard(data, privateMode = false) {
   const card = document.createElement("article");
+
   card.className = "letter-card";
 
-  // Private index card: visitors see metadata only.
-  if (privateMode && !data.message) {
+  if (privateMode) {
     card.classList.add("private-card");
 
     const sticker = document.createElement("div");
@@ -361,6 +360,7 @@ function makeLetterCard(data, privateMode = false) {
     hint.textContent = "Chiếc thư này chỉ dành riêng cho Nhiii.";
 
     card.append(sticker, name, status, hint);
+
     return card;
   }
 
@@ -376,9 +376,7 @@ function makeLetterCard(data, privateMode = false) {
 
   const status = document.createElement("p");
   status.className = "letter-status";
-  status.textContent = privateMode
-    ? "🔒 PRIVATE LETTER · ADMIN VIEW"
-    : "💗 PUBLIC LETTER";
+  status.textContent = "💗 PUBLIC LETTER";
 
   const hint = document.createElement("p");
   hint.className = "tiny";
@@ -397,11 +395,10 @@ function makeLetterCard(data, privateMode = false) {
 
   const sign = document.createElement("span");
   sign.className = "tiny";
-  sign.textContent = privateMode
-    ? "A private love note for Nhiii ♡"
-    : "A little love note for Nhiii ♡";
+  sign.textContent = "A little love note for Nhiii ♡";
 
   body.append(title, message, sign);
+
   card.append(tease, body);
 
   card.addEventListener("click", () => {
@@ -410,7 +407,6 @@ function makeLetterCard(data, privateMode = false) {
 
   return card;
 }
-
 
 // LOAD ALL LETTERS ON PUBLIC PAGE
 
@@ -646,10 +642,10 @@ async function loadPrivateLetters() {
     $("#adminLogout").hidden = false;
 
   } catch (err) {
-    console.error(err);
+  console.error("PRIVATE LETTER ERROR:", err);
 
-    $("#adminStatus").textContent =
-      "Chưa có quyền đọc thư riêng tư. Kiểm tra ADMIN_UID và Firestore Rules nha.";
+  $("#adminStatus").textContent =
+    "Lỗi Firebase: " + err.code + " - " + err.message;
   }
 }
 
