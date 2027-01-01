@@ -605,6 +605,7 @@ $("#adminLogin").addEventListener("submit", async e => {
 
 // ADMIN PRIVATE LETTERS
 
+
 async function loadPrivateLetters() {
   if (!auth?.currentUser || auth.currentUser.uid !== ADMIN_UID) {
     return;
@@ -619,7 +620,6 @@ async function loadPrivateLetters() {
     );
 
     const snap = await getDocs(q);
-
     const host = $("#privateLetters");
 
     host.innerHTML = "";
@@ -630,20 +630,11 @@ async function loadPrivateLetters() {
           Chưa có thư riêng tư nào nè.
         </p>
       `;
-    }
-
-    snap.forEach(item => {
-      host.append(makeLetterCard(item.data(), true));
-    });
-
-    $("#adminStatus").textContent =
-      `Đã tải ${snap.size} thư riêng tư.`;
-
-    $("#adminLogout").hidden = false;
-
+    } else {
       snap.forEach(item => {
-      host.append(makeLetterCard(item.data(), true));
-    });
+        host.append(makeLetterCard(item.data(), true));
+      });
+    }
 
     $("#adminStatus").textContent =
       `Đã tải ${snap.size} thư riêng tư.`;
@@ -655,11 +646,10 @@ async function loadPrivateLetters() {
 
     $("#adminStatus").textContent =
       "Code: " + (err.code || "unknown") +
-      "\nMessage: " + (err.message || "Không rõ lỗi");
+      " - " + (err.message || "Không rõ lỗi");
   }
 }
 
-// LOGOUT
 
 $("#adminLogout").addEventListener("click", async () => {
   if (auth) {
