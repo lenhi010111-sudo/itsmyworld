@@ -641,11 +641,13 @@ async function loadPrivateLetters() {
 
     $("#adminLogout").hidden = false;
 
+  }  (catcherr) {
   } catch (err) {
   console.error("PRIVATE LETTER ERROR:", err);
 
   $("#adminStatus").textContent =
-    "Lỗi Firebase: " + err.code + " - " + err.message;
+    "Code: " + (err.code || "unknown") +
+    "\nMessage: " + (err.message || "Không rõ lỗi");
   }
 }
 
