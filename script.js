@@ -4,30 +4,15 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 
 import {
-  getAuth,
-  signInWithEmailAndPassword,
-  signOut,
-  onAuthStateChanged
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-
-import {
   getFirestore,
   collection,
   addDoc,
   getDocs,
-  getDoc,
-  doc,
-  query,
-  where,
-  orderBy,
-  limit,
-  serverTimestamp,
-  writeBatch
+  serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 import {
-  firebaseConfig,
-  ADMIN_UID
+  firebaseConfig
 } from "./firebase.js";
 
 const $ = selector => document.querySelector(selector);
@@ -44,7 +29,6 @@ const screens = [
 
 let currentScreen = "intro";
 let app = null;
-let auth = null;
 let db = null;
 let toastTimer;
 
@@ -104,11 +88,9 @@ function goTo(name) {
   target.classList.add("active");
   currentScreen = name;
 
-  const isIntro = name === "intro";
+  $("#topbar").hidden = name === "intro";
 
-  $("#topbar").hidden = isIntro || name === "admin";
-
-  if (!isIntro && name !== "admin") {
+  if (name !== "intro") {
     const idx = screens.indexOf(name);
 
     $("#pageIndicator").textContent =
@@ -119,6 +101,10 @@ function goTo(name) {
     top: 0,
     behavior: "instant"
   });
+
+  if (name === "notes") {
+    loadPublicLetters();
+  }
 }
 
 function nextScreen() {
@@ -149,7 +135,6 @@ document.querySelectorAll("[data-prev]").forEach(button => {
 
 $("#openGift").addEventListener("click", () => {
   $("#gift").classList.add("gift-opening");
-
   confetti();
 
   setTimeout(() => {
@@ -203,9 +188,7 @@ function renderQuestion() {
   const q = quiz[qIndex];
 
   $("#qCount").textContent = `Câu ${qIndex + 1} / ${quiz.length}`;
-
-  $("#quizBar").style.width =
-    `${qIndex / quiz.length * 100}%`;
+  $("#quizBar").style.width = `${qIndex / quiz.length * 100}%`;
 
   $("#questionText").textContent = q[0];
   $("#answers").innerHTML = "";
@@ -284,7 +267,6 @@ function finishQuiz() {
     score = 0;
 
     $("#scoreResult").hidden = true;
-
     renderQuestion();
   });
 }
@@ -303,32 +285,14 @@ renderQuestion();
 
 // FIREBASE
 
-function firebaseReady() {
-  return firebaseConfig.apiKey &&
-    !firebaseConfig.apiKey.includes("PASTE_") &&
-    firebaseConfig.projectId &&
-    !firebaseConfig.projectId.includes("PASTE_") &&
-    firebaseConfig.appId &&
-    !firebaseConfig.appId.includes("PASTE_") &&
-    ADMIN_UID;
-}
-
 function initFirebase() {
-  if (!firebaseReady()) return false;
+  if (!firebaseConfig?.apiKey || !firebaseConfig?.projectId) {
+    return false;
+  }
 
   if (!app) {
     app = initializeApp(firebaseConfig);
-
-    auth = getAuth(app);
     db = getFirestore(app);
-
-    onAuthStateChanged(auth, user => {
-      if (user && user.uid === ADMIN_UID) {
-        loadPrivateLetters();
-      } else {
-        $("#privateLetters").innerHTML = "";
-      }
-    });
   }
 
   return true;
@@ -336,47 +300,23 @@ function initFirebase() {
 
 // LETTER CARD
 
-function makeLetterCard(data, privateMode = false) {
+function makeLetterCard(data) {
   const card = document.createElement("article");
-
   card.className = "letter-card";
-
-  if (privateMode) {
-    card.classList.add("private-card");
-
-    const sticker = document.createElement("div");
-    sticker.className = "letter-sticker";
-    sticker.textContent = data.sticker;
-
-    const name = document.createElement("b");
-    name.textContent = data.nickname;
-
-    const status = document.createElement("p");
-    status.className = "letter-status";
-    status.textContent = "🔒 PRIVATE LETTER · ADMIN ONLY";
-
-    const hint = document.createElement("p");
-    hint.className = "tiny";
-    hint.textContent = "Chiếc thư này chỉ dành riêng cho Nhiii.";
-
-    card.append(sticker, name, status, hint);
-
-    return card;
-  }
 
   const tease = document.createElement("div");
   tease.className = "letter-tease";
 
   const sticker = document.createElement("div");
   sticker.className = "letter-sticker";
-  sticker.textContent = data.sticker;
+  sticker.textContent = data.sticker || "💌";
 
   const name = document.createElement("b");
-  name.textContent = data.nickname;
+  name.textContent = data.nickname || "Một người bạn";
 
   const status = document.createElement("p");
   status.className = "letter-status";
-  status.textContent = "💗 PUBLIC LETTER";
+  status.textContent = "💗 A LITTLE LOVE LETTER";
 
   const hint = document.createElement("p");
   hint.className = "tiny";
@@ -388,17 +328,16 @@ function makeLetterCard(data, privateMode = false) {
   body.className = "letter-message";
 
   const title = document.createElement("b");
-  title.textContent = `${data.nickname} ${data.sticker}`;
+  title.textContent = `${data.nickname || "Một người bạn"} ${data.sticker || "💌"}`;
 
   const message = document.createElement("p");
-  message.textContent = data.message;
+  message.textContent = data.message || "";
 
   const sign = document.createElement("span");
   sign.className = "tiny";
   sign.textContent = "A little love note for Nhiii ♡";
 
   body.append(title, message, sign);
-
   card.append(tease, body);
 
   card.addEventListener("click", () => {
@@ -408,80 +347,76 @@ function makeLetterCard(data, privateMode = false) {
   return card;
 }
 
-// LOAD ALL LETTERS ON PUBLIC PAGE
+// LOAD ALL LETTERS
 
 async function loadPublicLetters() {
   const host = $("#publicLetters");
+  const status = $("#publicStatus");
 
   if (!initFirebase()) {
     host.innerHTML = `
       <p class="tiny">
-        Bảng lời chúc sẽ hiện thư sau khi Nhiii kết nối Firebase nhaaa 💌
+        Chưa kết nối được Firebase. Vui lòng thử lại sau nha 💗
       </p>
     `;
     return;
   }
 
+  host.innerHTML = `
+    <p class="tiny">Đang tải những chiếc thư đáng yêu...</p>
+  `;
+
   try {
-    const indexQuery = query(
-      collection(db, "letterIndex"),
-      orderBy("createdAt", "desc"),
-      limit(200)
-    );
+    // Không dùng where/orderBy nên không cần composite index.
+    const snap = await getDocs(collection(db, "letters"));
 
-    const publicQuery = query(
-      collection(db, "letters"),
-      where("visibility", "==", "public"),
-      orderBy("createdAt", "desc"),
-      limit(200)
-    );
+    const letters = [];
 
-    const [indexSnap, publicSnap] = await Promise.all([
-      getDocs(indexQuery),
-      getDocs(publicQuery)
-    ]);
+    snap.forEach(item => {
+      letters.push({
+        id: item.id,
+        ...item.data()
+      });
+    });
 
-    const publicLetters = new Map();
-
-    publicSnap.forEach(item => {
-      publicLetters.set(item.id, item.data());
+    // Sắp xếp trên trình duyệt để tránh cần index.
+    letters.sort((a, b) => {
+      const timeA = a.createdAt?.toMillis?.() || 0;
+      const timeB = b.createdAt?.toMillis?.() || 0;
+      return timeB - timeA;
     });
 
     host.innerHTML = "";
 
-    if (indexSnap.empty) {
+    if (letters.length === 0) {
       host.innerHTML = `
         <p class="tiny">
           Chưa có lời chúc nào. Hãy là người đầu tiên gửi thư nèee 💗
         </p>
       `;
 
+      status.textContent = "Đang chờ những chiếc thư đầu tiên 💌";
       return;
     }
 
-    indexSnap.forEach(item => {
-      const indexData = item.data();
-
-      if (indexData.visibility === "private") {
-        host.append(makeLetterCard(indexData, true));
-        return;
-      }
-
-      const letterData = publicLetters.get(item.id);
-
-      if (letterData) {
-        host.append(makeLetterCard(letterData));
-      }
+    letters.forEach(letter => {
+      host.append(makeLetterCard(letter));
     });
 
-    $("#publicStatus").textContent =
-      `Có ${indexSnap.size} chiếc thư được gửi đến Nhiii 💗`;
+    status.textContent =
+      `Có ${letters.length} chiếc thư được gửi đến Nhiii 💗`;
 
   } catch (err) {
-    console.error(err);
+    console.error("LOAD LETTERS ERROR:", err);
 
-    $("#publicStatus").textContent =
-      "Chưa tải được danh sách thư. Nhiii kiểm tra Firebase Rules nha.";
+    host.innerHTML = `
+      <p class="tiny">
+        Chưa tải được thư. Vui lòng thử tải lại trang nha 💗
+      </p>
+    `;
+
+    status.textContent =
+      "Lỗi tải thư: " + (err.code || err.message || "Không rõ lỗi");
   }
 }
 
@@ -491,50 +426,37 @@ $("#letterForm").addEventListener("submit", async e => {
   e.preventDefault();
 
   if (!initFirebase()) {
-    showToast("Website chưa kết nối Firebase. Nhiii kiểm tra cấu hình nha 💗");
+    showToast("Website chưa kết nối Firebase nha 💗");
     return;
   }
 
   const nickname = $("#nickname").value.trim();
   const message = $("#message").value.trim();
+  const sticker = $("#sticker").value;
 
   if (!nickname || !message) {
     showToast("Điền tên và lời nhắn trước nhaaa 💌");
     return;
   }
 
-  const visibility =
-    document.querySelector('input[name="visibility"]:checked').value;
+  if (nickname.length > 40 || message.length > 1500) {
+    showToast("Nội dung thư vượt quá giới hạn rồi nha 💗");
+    return;
+  }
 
-  const sticker = $("#sticker").value;
+  const submitButton = $("#letterForm button[type='submit']");
+  submitButton.disabled = true;
+  submitButton.textContent = "SENDING... ♡";
 
   try {
-    const batch = writeBatch(db);
-
-    const letterRef = doc(collection(db, "letters"));
-    const indexRef = doc(db, "letterIndex", letterRef.id);
-
-    const createdAt = serverTimestamp();
-
-    batch.set(letterRef, {
+    await addDoc(collection(db, "letters"), {
       nickname,
       message,
       sticker,
-      visibility,
-      createdAt
+      createdAt: serverTimestamp()
     });
-
-    batch.set(indexRef, {
-      nickname,
-      sticker,
-      visibility,
-      createdAt
-    });
-
-    await batch.commit();
 
     $("#letterForm").reset();
-
     $("#sentMessage").hidden = false;
 
     showToast("YAYYY!! Chiếc thư đã được gửi đến Nhiii 💌");
@@ -542,122 +464,16 @@ $("#letterForm").addEventListener("submit", async e => {
     await loadPublicLetters();
 
   } catch (err) {
-    console.error(err);
+    console.error("SEND LETTER ERROR:", err);
 
     showToast(
-      "Chưa gửi được thư. Nhiii kiểm tra Firebase Rules nha 💗"
-    );
-  }
-});
-
-loadPublicLetters();
-
-// ADMIN
-
-$("#adminOpen").addEventListener("click", () => {
-  goTo("admin");
-});
-
-$("#adminBack").addEventListener("click", () => {
-  goTo("end");
-});
-
-$("#adminLogin").addEventListener("submit", async e => {
-  e.preventDefault();
-
-  if (!initFirebase()) {
-    $("#adminStatus").textContent =
-      "Nhiii cần cấu hình Firebase trước nha 💗";
-
-    return;
-  }
-
-  try {
-    const credential = await signInWithEmailAndPassword(
-      auth,
-      $("#adminEmail").value,
-      $("#adminPassword").value
+      "Chưa gửi được thư: " + (err.code || "Vui lòng thử lại")
     );
 
-    if (credential.user.uid !== ADMIN_UID) {
-      await signOut(auth);
-
-      $("#adminStatus").textContent =
-        "Tài khoản này chưa được cấp quyền quản trị.";
-
-      return;
-    }
-
-    $("#adminStatus").textContent =
-      "Đăng nhập thành công! Đang tải thư riêng tư...";
-
-    await loadPrivateLetters();
-
-    $("#adminLogout").hidden = false;
-
-  } catch (err) {
-    console.error(err);
-
-    $("#adminStatus").textContent =
-      "Đăng nhập chưa thành công. Kiểm tra email và mật khẩu nha.";
+  } finally {
+    submitButton.disabled = false;
+    submitButton.textContent = "SEND MY LETTER ♡";
   }
-});
-
-// ADMIN PRIVATE LETTERS
-
-
-async function loadPrivateLetters() {
-  if (!auth?.currentUser || auth.currentUser.uid !== ADMIN_UID) {
-    return;
-  }
-
-  try {
-    const q = query(
-      collection(db, "letters"),
-      where("visibility", "==", "private"),
-      orderBy("createdAt", "desc"),
-      limit(200)
-    );
-
-    const snap = await getDocs(q);
-    const host = $("#privateLetters");
-
-    host.innerHTML = "";
-
-    if (snap.empty) {
-      host.innerHTML = `
-        <p class="tiny">
-          Chưa có thư riêng tư nào nè.
-        </p>
-      `;
-    } else {
-    }
-
-    $("#adminStatus").textContent =
-      `Đã tải ${snap.size} thư riêng tư.`;
-
-    $("#adminLogout").hidden = false;
-
-  } catch (err) {
-    console.error("PRIVATE LETTER ERROR:", err);
-
-    $("#adminStatus").textContent =
-      "Code: " + (err.code || "unknown") +
-      " - " + (err.message || "Không rõ lỗi");
-  }
-}
-
-
-$("#adminLogout").addEventListener("click", async () => {
-  if (auth) {
-    await signOut(auth);
-  }
-
-  $("#privateLetters").innerHTML = "";
-
-  $("#adminStatus").textContent = "Đã đăng xuất.";
-
-  $("#adminLogout").hidden = true;
 });
 
 // MUSIC BOX
@@ -705,7 +521,6 @@ $("#musicToggle").addEventListener("click", async () => {
     musicOn = true;
 
     $("#musicToggle").textContent = "♫ PAUSE MUSIC";
-
     $("#musicToggle").setAttribute("aria-pressed", "true");
 
     playNote(notes[noteIndex++ % notes.length]);
@@ -720,7 +535,12 @@ $("#musicToggle").addEventListener("click", async () => {
     clearInterval(musicTimer);
 
     $("#musicToggle").textContent = "♫ PLAY MUSIC";
-
     $("#musicToggle").setAttribute("aria-pressed", "false");
   }
 });
+
+// INITIALIZE
+
+if (initFirebase()) {
+  loadPublicLetters();
+}
