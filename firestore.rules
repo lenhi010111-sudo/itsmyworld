@@ -1,38 +1,112 @@
+
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
+
     function isAdmin() {
       return request.auth != null
-        && request.auth.uid == "PASTE_ADMIN_UID_HERE";
+        && request.auth.uid == "erPHYe3CtiX6KDBptLJvwaa8ypW2";
+    }
+
+    function validLetter(data) {
+      return data.keys().hasOnly([
+          "nickname",
+          "message",
+          "sticker",
+          "visibility",
+          "createdAt"
+        ])
+        && data.keys().hasAll([
+          "nickname",
+          "message",
+          "sticker",
+          "visibility",
+          "createdAt"
+        ])
+        && data.nickname is string
+        && data.nickname.size() >= 1
+        && data.nickname.size() <= 40
+        && data.message is string
+        && data.message.size() >= 1
+        && data.message.size() <= 1500
+        && data.sticker is string
+        && data.sticker.size() <= 8
+        && data.visibility in ["public", "private"]
+        && data.createdAt == request.time;
+    }
+
+    function validPreview(data) {
+      return data.keys().hasOnly([
+          "nickname",
+          "sticker",
+          "visibility",
+          "createdAt"
+        ])
+        && data.keys().hasAll([
+          "nickname",
+          "sticker",
+          "visibility",
+          "createdAt"
+        ])
+        && data.nickname is string
+        && data.nickname.size() >= 1
+        && data.nickname.size() <= 40
+        && data.sticker is string
+        && data.sticker.size() <= 8
+        && data.visibility in ["public", "private"]
+        && data.createdAt == request.time;
     }
 
     match /letters/{letterId} {
-      // Everyone can read only public letters.
-      // Private letters are readable only by the authenticated admin.
-      allow read: if resource.data.visibility == "public" || isAdmin();
+      allow read: if
+        resource.data.visibility == "public"
+        || isAdmin();
 
-      // Visitors may submit a public or private letter, but cannot set
-      // extra fields, alter timestamps, or read private letters afterwards.
       allow create: if
-        request.resource.data.keys().hasOnly([
-          "nickname", "message", "sticker", "visibility", "createdAt"
-        ])
-        && request.resource.data.keys().hasAll([
-          "nickname", "message", "sticker", "visibility", "createdAt"
-        ])
-        && request.resource.data.nickname is string
-        && request.resource.data.nickname.size() >= 1
-        && request.resource.data.nickname.size() <= 40
-        && request.resource.data.message is string
-        && request.resource.data.message.size() >= 1
-        && request.resource.data.message.size() <= 1500
-        && request.resource.data.sticker is string
-        && request.resource.data.sticker.size() <= 8
-        && request.resource.data.visibility in ["public", "private"]
-        && request.resource.data.createdAt == request.time;
+        validLetter(request.resource.data)
 
-      // No editing or deleting by visitors. Admin can moderate/delete
-      // only after adding an explicit admin-only delete/update rule if desired.
+        && getAfter(
+          /databases/$(database)/documents/letterPreviews/$(letterId)
+        ).data.nickname == request.resource.data.nickname
+
+        && getAfter(
+          /databases/$(database)/documents/letterPreviews/$(letterId)
+        ).data.sticker == request.resource.data.sticker
+
+        && getAfter(
+          /databases/$(database)/documents/letterPreviews/$(letterId)
+        ).data.visibility == request.resource.data.visibility
+
+        && getAfter(
+          /databases/$(database)/documents/letterPreviews/$(letterId)
+        ).data.createdAt == request.resource.data.createdAt;
+
+      allow update, delete: if isAdmin();
+    }
+
+    match /letterPreviews/{letterId} {
+      allow read: if true;
+
+      allow create: if
+        validPreview(request.resource.data)
+
+        && getAfter(
+          /databases/$(database)/documents/letters/$(letterId)
+        ).data.nickname == request.resource.data.nickname
+
+        && getAfter(
+          /databases/$(database)/documents/letters/$(letterId)
+        ).data.sticker == request.resource.data.sticker
+
+        && getAfter(
+          /databases/$(database)/documents/letters/$(letterId)
+        ).data.visibility == request.resource.data.visibility
+
+        && getAfter(
+          /databases/$(database)/documents/letters/$(letterId)
+        ).data.createdAt == request.resource.data.createdAt;
+
       allow update, delete: if isAdmin();
     }
   }
