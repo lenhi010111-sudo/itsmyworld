@@ -641,13 +641,21 @@ async function loadPrivateLetters() {
 
     $("#adminLogout").hidden = false;
 
-  }  (catcherr) {
-  } catch (err) {
-  console.error("PRIVATE LETTER ERROR:", err);
+      snap.forEach(item => {
+      host.append(makeLetterCard(item.data(), true));
+    });
 
-  $("#adminStatus").textContent =
-    "Code: " + (err.code || "unknown") +
-    "\nMessage: " + (err.message || "Không rõ lỗi");
+    $("#adminStatus").textContent =
+      `Đã tải ${snap.size} thư riêng tư.`;
+
+    $("#adminLogout").hidden = false;
+
+  } catch (err) {
+    console.error("PRIVATE LETTER ERROR:", err);
+
+    $("#adminStatus").textContent =
+      "Code: " + (err.code || "unknown") +
+      "\nMessage: " + (err.message || "Không rõ lỗi");
   }
 }
 
