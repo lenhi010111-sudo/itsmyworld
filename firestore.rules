@@ -14,14 +14,12 @@ service cloud.firestore {
           "nickname",
           "message",
           "sticker",
-          "visibility",
           "createdAt"
         ])
         && data.keys().hasAll([
           "nickname",
           "message",
           "sticker",
-          "visibility",
           "createdAt"
         ])
         && data.nickname is string
@@ -32,81 +30,18 @@ service cloud.firestore {
         && data.message.size() <= 1500
         && data.sticker is string
         && data.sticker.size() <= 8
-        && data.visibility in ["public", "private"]
-        && data.createdAt == request.time;
-    }
-
-    function validPreview(data) {
-      return data.keys().hasOnly([
-          "nickname",
-          "sticker",
-          "visibility",
-          "createdAt"
-        ])
-        && data.keys().hasAll([
-          "nickname",
-          "sticker",
-          "visibility",
-          "createdAt"
-        ])
-        && data.nickname is string
-        && data.nickname.size() >= 1
-        && data.nickname.size() <= 40
-        && data.sticker is string
-        && data.sticker.size() <= 8
-        && data.visibility in ["public", "private"]
         && data.createdAt == request.time;
     }
 
     match /letters/{letterId} {
-      allow read: if
-        resource.data.visibility == "public"
-        || isAdmin();
 
-      allow create: if
-        validLetter(request.resource.data)
-
-        && getAfter(
-          /databases/$(database)/documents/letterPreviews/$(letterId)
-        ).data.nickname == request.resource.data.nickname
-
-        && getAfter(
-          /databases/$(database)/documents/letterPreviews/$(letterId)
-        ).data.sticker == request.resource.data.sticker
-
-        && getAfter(
-          /databases/$(database)/documents/letterPreviews/$(letterId)
-        ).data.visibility == request.resource.data.visibility
-
-        && getAfter(
-          /databases/$(database)/documents/letterPreviews/$(letterId)
-        ).data.createdAt == request.resource.data.createdAt;
-
-      allow update, delete: if isAdmin();
-    }
-
-    match /letterPreviews/{letterId} {
+      // Mọi người đều có thể xem thư
       allow read: if true;
 
-      allow create: if
-        validPreview(request.resource.data)
+      // Mọi người đều có thể gửi thư hợp lệ
+      allow create: if validLetter(request.resource.data);
 
-        && getAfter(
-          /databases/$(database)/documents/letters/$(letterId)
-        ).data.nickname == request.resource.data.nickname
-
-        && getAfter(
-          /databases/$(database)/documents/letters/$(letterId)
-        ).data.sticker == request.resource.data.sticker
-
-        && getAfter(
-          /databases/$(database)/documents/letters/$(letterId)
-        ).data.visibility == request.resource.data.visibility
-
-        && getAfter(
-          /databases/$(database)/documents/letters/$(letterId)
-        ).data.createdAt == request.resource.data.createdAt;
-
+      // Chỉ Admin được sửa hoặc xóa thư
       allow update, delete: if isAdmin();
     }
   }
